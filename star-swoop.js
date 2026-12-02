@@ -28,6 +28,7 @@
   var pointer = { x: -1, y: -1, active: false };
   var stars = [], golds = [], bats = [], parts = [], fireflies = [];
   var spawnStar = 0, spawnBat = 0, spawnGold = 0;
+  var combo = 0, comboTimer = 0; // streak: stars caught within 2s chain a combo
   var firefly = { x: 0, y: 0, vx: 0, vy: 0, r: 16, glow: 0 };
 
   // background fireflies / stars, seeded once so the garden feels alive
@@ -49,6 +50,7 @@
 
   function reset() {
     score = 0; lives = 3; timeLeft = ROUND; elapsed = 0;
+    combo = 0; comboTimer = 0;
     stars = []; golds = []; bats = []; parts = [];
     firefly.x = W / 2; firefly.y = H / 2;
     firefly.vx = 0; firefly.vy = 0;
@@ -85,6 +87,7 @@
 
   function hit() {
     lives -= 1;
+    combo = 0; comboTimer = 0; // a bat breaks the streak
     burst(firefly.x, firefly.y, '#ff5566', 26);
     firefly.x = W / 2; firefly.y = H * 0.7; firefly.vx = 0; firefly.vy = 0;
     if (lives <= 0) endGame();
@@ -92,7 +95,7 @@
   }
 
   function updateHud() {
-    scoreEl.textContent = 'SCORE ' + score;
+    scoreEl.textContent = 'SCORE ' + score + (combo >= 3 ? '  COMBO x2!' : (combo === 2 ? '  COMBO…' : ''));
     var t = Math.max(0, Math.ceil(timeLeft));
     timerEl.textContent = '0:' + (t < 10 ? '0' : '') + t;
     livesEl.textContent = '♥'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives));
@@ -167,6 +170,7 @@
 
       // spawns speed up as the round goes on
       var ramp = 1 + elapsed / ROUND;
+      if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) { combo = 0; updateHud(); } }
       spawnStar -= dt;
       if (spawnStar <= 0) { spawnStarItem(false); spawnStar = 0.55 / ramp; }
       spawnGold -= dt;
@@ -180,7 +184,9 @@
         st.wob += dt * 3; st.rot += st.spin * dt;
         st.y += st.vy * dt; st.x += Math.sin(st.wob) * 24 * dt;
         if (dist(st.x, st.y, firefly.x, firefly.y) < st.r + firefly.r) {
-          score += 10; burst(st.x, st.y, '#ffd166', 14); stars.splice(i, 1); updateHud();
+          combo += 1; comboTimer = 2; // chain stars within 2s
+          score += combo >= 3 ? 20 : 10; // 3rd+ chained star is worth double
+          burst(st.x, st.y, '#ffd166', 14); stars.splice(i, 1); updateHud();
         } else if (st.y > H + 30) { stars.splice(i, 1); }
       }
       for (var j = golds.length - 1; j >= 0; j--) {
